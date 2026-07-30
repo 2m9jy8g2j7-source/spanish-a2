@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+n -m http.server 8080
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="ES·A2">
+<title>ES·A2 — Spanish Flashcards</title>
+<style>
+  :root {
+    --bg: #F7F6F2;
+    --surface: #FFFFFF;
+    --surface2: #F0EFE9;
+    --border: rgba(0,0,0,0.09);
+    --border2: rgba(0,0,0,0.16);
+    --text: #1A1A18;
+    --text2: #5C5B56;
+    --text3: #9E9D97;
+    --accent: #2563EB;
+    --accent-light: #EFF4FF;
+    --green: #16A34A;
+    --green-light: #DCFCE7;
+    --amber: #D97706;
+    --amber-light: #FEF3C7;
+    --red: #DC2626;
+    --red-light: #FEE2E2;
+    --purple: #7C3AED;
+    --purple-light: #EDE9FE;
+    --teal: #0D9488;
+    --teal-light: #CCFBF1;
+    --tab-h: 72px;
+    --top-h: 56px;
+    --radius: 14px;
+    --radius-lg: 18px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overflow: hidden; background: var(--bg); font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif; color: var(--text); }
+
+  /* ── App shell ── */
+  #app { display: flex; flex-direction: column; height: 100%; height: 100dvh; }
+
+  /* ── Top bar ── */
+  .topbar { flex-shrink: 0; height: var(--top-h); background: var(--surface); border-bottom: 1px solid var(--border); display: flex; align-items: center; padding: 0 18px; gap: 10px; }
+  .topbar-logo { font-size: 17px; font-weight: 700; letter-spacing: -.3px; color: var(--text); }
+  .topbar-logo span { color: var(--accent); }
+  .topbar-title { font-size: 16px; font-weight: 600; color: var(--text); flex: 1; text-align: center; }
+  .topbar-right { width: 50px; text-align: right; font-size: 13px; color: var(--text3); }
+
+  /* ── Scrollable content ── */
+  .pages { flex: 1; overflow: hidden; position: relative; }
+  .page { display: none; position: absolute; inset: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 16px 16px 24px; }
+  .page.active { display: block; }
+
+  /* ── Bottom tab bar ── */
+  .tabbar { flex-shrink: 0; height: var(--tab-h); background: var(--surface); border-top: 1px solid var(--border); display: flex; padding-bottom: env(safe-area-inset-bottom); }
+  .tab { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border: none; background: none; cursor: pointer; padding: 8px 4px; color: var(--text3); transition: color .15s; -webkit-tap-highlight-color: transparent; }
+  .tab.active { color: var(--accent); }
+  .tab-icon { font-size: 22px; line-height: 1; }
+  .tab-label { font-size: 10px; font-weight: 500; letter-spacing: .02em; }
+
+  /* ── Section heading ── */
+  .sh { font-size: 13px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: .06em; margin: 20px 0 10px; }
+  .sh:first-child { margin-top: 4px; }
+
+  /* ── Page title ── */
+  .pt { font-size: 22px; font-weight: 700; letter-spacing: -.4px; margin-bottom: 4px; }
+  .ps { font-size: 14px; color: var(--text2); margin-bottom: 16px; line-height: 1.5; }
+
+  /* ── Category pills ── */
+  .pills { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; overflow-x: auto; padding-bottom: 2px; }
+  .pill { padding: 6px 14px; border-radius: 20px; font-size: 13px; font-weight: 500; border: 1px solid var(--border2); background: var(--surface); color: var(--text2); cursor: pointer; white-space: nowrap; }
+  .pill.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  /* ── FLASHCARD ── */
+  .fc-wrap { display: flex; flex-direction: column; height: calc(100dvh - var(--top-h) - var(--tab-h) - 32px); }
+  .fc-progress-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-shrink: 0; }
+  .fc-bar-track { flex: 1; height: 4px; background: var(--border2); border-radius: 2px; overflow: hidden; }
+  .fc-bar-fill { height: 100%; background: var(--accent); border-radius: 2px; transition: width .3s ease; }
+  .fc-counter { font-size: 13px; color: var(--text3); min-width: 44px; text-align: right; }
+
+  /* Swipe hint arrows */
+  .swipe-hints { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-shrink: 0; }
+  .swipe-hint { font-size: 11px; color: var(--text3); display: flex; align-items: center; gap: 3px; }
+  .swipe-hint-up { flex-direction: column; align-items: center; font-size: 11px; color: var(--text3); }
+
+  /* Card itself */
+  .fc-card-outer { flex: 1; position: relative; min-height: 0; }
+  .fc-card {
+    position: absolute; inset: 0;
+    background: var(--surface);
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 28px 22px; text-align: center;
+    cursor: pointer; user-select: none;
+    transition: transform .15s ease, box-shadow .15s ease, background .1s;
+    touch-action: none;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+  }
+  .fc-card.dragging { transition: none; }
+  .fc-card.swipe-up { background: var(--green-light) !important; border-color: var(--green); }
+  .fc-card.swipe-down { background: var(--red-light) !important; border-color: var(--red); }
+  .fc-card.swipe-left, .fc-card.swipe-right { background: var(--surface2) !important; }
+
+  .fc-side-label { font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--text3); margin-bottom: 10px; }
+  .fc-word { font-size: 28px; font-weight: 700; color: var(--text); margin-bottom: 6px; line-height: 1.2; letter-spacing: -.4px; }
+  .fc-type { font-size: 12px; color: var(--text3); margin-bottom: 14px; font-style: italic; }
+  .fc-sentence { font-size: 14px; color: var(--text2); line-height: 1.65; }
+
+  /* Swipe overlay label */
+  .fc-overlay { position: absolute; top: 16px; font-size: 13px; font-weight: 700; letter-spacing: .04em; opacity: 0; transition: opacity .1s; pointer-events: none; padding: 4px 12px; border-radius: 20px; }
+  .fc-overlay.got { color: var(--green); background: var(--green-light); top: 16px; }
+  .fc-overlay.again { color: var(--red); background: var(--red-light); top: 16px; }
+  .fc-overlay.prev { color: var(--text2); background: var(--surface2); top: 50%; transform: translateY(-50%); left: 16px; }
+  .fc-overlay.next { color: var(--text2); background: var(--surface2); top: 50%; transform: translateY(-50%); right: 16px; }
+
+  .fc-tap-hint { font-size: 12px; color: var(--text3); text-align: center; margin-top: 10px; flex-shrink: 0; transition: opacity .2s; }
+
+  /* Bottom action buttons */
+  .fc-actions { display: flex; gap: 10px; margin-top: 10px; flex-shrink: 0; }
+  .btn-again { flex: 1; padding: 13px; font-size: 15px; font-weight: 600; border-radius: var(--radius); border: 1.5px solid var(--red); background: var(--red-light); color: var(--red); cursor: pointer; }
+  .btn-got   { flex: 1; padding: 13px; font-size: 15px; font-weight: 600; border-radius: var(--radius); border: 1.5px solid var(--green); background: var(--green-light); color: var(--green); cursor: pointer; }
+  .btn-again:disabled, .btn-got:disabled { opacity: .3; pointer-events: none; }
+
+  /* Complete screen */
+  .complete-box { background: var(--surface); border-radius: var(--radius-lg); padding: 36px 24px; text-align: center; border: 1px solid var(--border); margin-top: 24px; }
+  .complete-title { font-size: 24px; font-weight: 700; margin-bottom: 8px; }
+  .complete-sub { font-size: 15px; color: var(--text2); margin-bottom: 24px; line-height: 1.6; }
+  .btn-primary { width: 100%; padding: 14px; font-size: 16px; font-weight: 600; border-radius: var(--radius); background: var(--accent); color: #fff; border: none; cursor: pointer; }
+
+  /* ── MINI SCRIPT ── */
+  .script-toggle-btn { width: 100%; padding: 12px; font-size: 14px; font-weight: 500; border-radius: var(--radius); border: 1px solid var(--border2); background: var(--surface); color: var(--accent); cursor: pointer; margin-bottom: 14px; }
+  .script-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; margin-bottom: 8px; }
+  .script-scene-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--text3); margin-bottom: 10px; }
+  .script-line { display: flex; gap: 10px; margin-bottom: 6px; }
+  .script-line:last-child { margin-bottom: 0; }
+  .script-speaker { font-size: 11px; font-weight: 700; color: var(--accent); min-width: 20px; padding-top: 2px; text-transform: uppercase; }
+  .script-es { font-size: 14px; color: var(--text); line-height: 1.55; }
+  .script-en { font-size: 12px; color: var(--text3); font-style: italic; line-height: 1.5; margin-top: 2px; }
+
+  /* ── REVIEW ── */
+  .review-item { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 13px 14px; display: flex; align-items: center; gap: 12px; margin-bottom: 8px; cursor: pointer; }
+  .review-badge { width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+  .review-word { font-size: 15px; font-weight: 600; color: var(--text); }
+  .review-meta { font-size: 12px; color: var(--text3); margin-top: 2px; }
+  .review-status { margin-left: auto; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 20px; white-space: nowrap; flex-shrink: 0; }
+  .s-new      { background: var(--accent-light); color: var(--accent); }
+  .s-learning { background: var(--amber-light);  color: var(--amber); }
+  .s-known    { background: var(--green-light);   color: var(--green); }
+
+  /* ── HABIT TRACKER ── */
+  .streak-banner { background: var(--amber-light); border: 1px solid var(--amber); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 14px; display: flex; align-items: center; gap: 10px; }
+  .streak-num { font-size: 28px; font-weight: 700; color: var(--amber); }
+  .streak-label { font-size: 14px; color: var(--amber); font-weight: 500; }
+  .habit-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-bottom: 14px; }
+  .habit-cell { background: var(--surface); border: 1.5px solid var(--border2); border-radius: 10px; padding: 8px 2px; text-align: center; }
+  .habit-cell.done { background: var(--green-light); border-color: var(--green); }
+  .habit-cell.today { border-color: var(--accent); border-width: 2px; }
+  .habit-cell.today.done { border-color: var(--green); }
+  .hc-name { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--text3); margin-bottom: 4px; }
+  .habit-cell.done .hc-name { color: var(--green); }
+  .hc-icon { font-size: 18px; }
+  .hc-cards { font-size: 9px; color: var(--text3); margin-top: 2px; }
+  .habit-cell.done .hc-cards { color: var(--green); }
+
+  /* ── DASHBOARD / METRICS ── */
+  .metric-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+  .metric { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 14px 12px; }
+  .metric-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--text3); margin-bottom: 6px; }
+  .metric-val { font-size: 26px; font-weight: 700; color: var(--text); letter-spacing: -.4px; line-height: 1; }
+  .metric-sub { font-size: 11px; color: var(--text3); margin-top: 4px; }
+  .metric-bar { height: 4px; background: var(--surface2); border-radius: 2px; margin-top: 10px; overflow: hidden; }
+  .metric-fill { height: 100%; border-radius: 2px; transition: width .4s; }
+  .cat-row { margin-bottom: 12px; }
+  .cat-row-top { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 5px; }
+  .cat-row-top span:last-child { color: var(--text2); }
+
+  /* ── TOAST ── */
+  .toast { position: fixed; bottom: calc(var(--tab-h) + 12px); left: 50%; transform: translateX(-50%); background: #1A1A18; color: #fff; padding: 11px 20px; border-radius: 20px; font-size: 13px; font-weight: 600; z-index: 999; pointer-events: none; white-space: nowrap; box-shadow: 0 4px 16px rgba(0,0,0,0.2); }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- Top bar -->
+  <div class="topbar">
+    <div class="topbar-logo">ES<span>·</span>A2</div>
+    <div class="topbar-title" id="topbar-title">Flashcards</div>
+    <div class="topbar-right" id="topbar-right"></div>
+  </div>
+
+  <!-- Pages -->
+  <div class="pages">
+
+    <!-- ===== FLASHCARDS ===== -->
+    <div id="page-cards" class="page active">
+      <div class="pills" id="cat-pills"></div>
+      <div class="fc-wrap" id="fc-wrap">
+        <div class="fc-progress-row">
+          <div class="fc-bar-track"><div class="fc-bar-fill" id="fc-bar" style="width:0%"></div></div>
+          <div class="fc-counter" id="fc-counter">1 / 45</div>
+        </div>
+        <div class="swipe-hints">
+          <div class="swipe-hint">← prev</div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:2px">
+            <div style="font-size:11px;color:var(--text3)">↑ got it</div>
+            <div style="font-size:11px;color:var(--text3)">↓ again</div>
+          </div>
+          <div class="swipe-hint">next →</div>
+        </div>
+        <div class="fc-card-outer" id="fc-card-outer">
+          <div class="fc-card" id="fc-card">
+            <div class="fc-overlay got" id="ov-got">✓ GOT IT</div>
+            <div class="fc-overlay again" id="ov-again">✗ AGAIN</div>
+            <div class="fc-overlay prev" id="ov-prev">← PREV</div>
+            <div class="fc-overlay next" id="ov-next">NEXT →</div>
+            <div id="fc-card-inner"></div>
+          </div>
+        </div>
+        <div class="fc-tap-hint" id="fc-tap-hint">Tap to reveal Spanish</div>
+        <div class="fc-actions">
+          <button class="btn-again" id="btn-again" onclick="markCard(false)" disabled>✗ Again</button>
+          <button class="btn-got"   id="btn-got"   onclick="markCard(true)"  disabled>✓ Got it</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== MINI SCRIPT ===== -->
+    <div id="page-script" class="page">
+      <div class="pt">Mini script</div>
+      <div class="ps">10 real-life exchanges. Tap to toggle English.</div>
+      <button class="script-toggle-btn" onclick="toggleTranslation()">👁 Show / hide English</button>
+      <div id="script-container"></div>
+    </div>
+
+    <!-- ===== REVIEW ===== -->
+    <div id="page-review" class="page">
+      <div class="pt">Review</div>
+      <div class="ps">All words. Tap to jump to that card.</div>
+      <div class="pills" id="rev-pills"></div>
+      <div id="review-list"></div>
+    </div>
+
+    <!-- ===== HABIT TRACKER ===== -->
+    <div id="page-habit" class="page">
+      <div class="pt">Habit tracker</div>
+      <div class="ps">10 cards = day ticked. Automatically.</div>
+      <div class="streak-banner">
+        <div class="streak-num" id="streak-num">0</div>
+        <div class="streak-label">day streak 🔥</div>
+      </div>
+      <div class="sh">This week</div>
+      <div class="habit-grid" id="habit-grid"></div>
+      <div class="sh">Weekly progress</div>
+      <div class="metric-grid">
+        <div class="metric">
+          <div class="metric-label">Days done</div>
+          <div class="metric-val" id="h-days">0</div>
+          <div class="metric-sub">goal: 5 / week</div>
+          <div class="metric-bar"><div class="metric-fill" id="h-days-bar" style="background:var(--accent);width:0%"></div></div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Cards today</div>
+          <div class="metric-val" id="h-today">0</div>
+          <div class="metric-sub">ticks at 10</div>
+          <div class="metric-bar"><div class="metric-fill" id="h-today-bar" style="background:var(--green);width:0%"></div></div>
+        </div>
+        <div class="metric" style="grid-column:1/-1">
+          <div class="metric-label">Cards this week</div>
+          <div class="metric-val" id="h-week">0</div>
+          <div class="metric-sub">goal: 50 / week</div>
+          <div class="metric-bar"><div class="metric-fill" id="h-week-bar" style="background:var(--teal);width:0%"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== DASHBOARD ===== -->
+    <div id="page-dashboard" class="page">
+      <div class="pt">Dashboard</div>
+      <div class="ps">Your A2 progress.</div>
+      <div class="metric-grid" id="dash-metrics"></div>
+      <div class="sh">By category</div>
+      <div id="dash-cats"></div>
+    </div>
+
+  </div><!-- /pages -->
+
+  <!-- Bottom tab bar -->
+  <div class="tabbar">
+    <button class="tab active" onclick="showPage('cards')" id="tab-cards">
+      <span class="tab-icon">🃏</span><span class="tab-label">Cards</span>
+    </button>
+    <button class="tab" onclick="showPage('script')" id="tab-script">
+      <span class="tab-icon">💬</span><span class="tab-label">Script</span>
+    </button>
+    <button class="tab" onclick="showPage('review')" id="tab-review">
+      <span class="tab-icon">📋</span><span class="tab-label">Review</span>
+    </button>
+    <button class="tab" onclick="showPage('habit')" id="tab-habit">
+      <span class="tab-icon">🔥</span><span class="tab-label">Habit</span>
+    </button>
+    <button class="tab" onclick="showPage('dashboard')" id="tab-dashboard">
+      <span class="tab-icon">📊</span><span class="tab-label">Stats</span>
+    </button>
+  </div>
+
+</div><!-- /app -->
+
+<script>
+// ============================================================
+// VOCABULARY
+// ============================================================
+const VOCAB = [
+  { id:1,  cat:'business',  en:'meeting',                       type:'noun (f)',       es:'la reunión',                           enEx:'We have a meeting at 9 a.m. tomorrow.',               esEx:'Tenemos una reunión a las 9 de la mañana.' },
+  { id:2,  cat:'business',  en:'agenda',                        type:'noun (f)',       es:'el orden del día',                     enEx:'Please review the agenda before the meeting.',         esEx:'Por favor, revisa el orden del día antes de la reunión.' },
+  { id:3,  cat:'business',  en:'deadline',                      type:'noun (m)',       es:'el plazo límite',                      enEx:'The deadline for the report is Friday.',               esEx:'El plazo límite para el informe es el viernes.' },
+  { id:4,  cat:'business',  en:'contract',                      type:'noun (m)',       es:'el contrato',                          enEx:'Both parties signed the contract yesterday.',          esEx:'Ambas partes firmaron el contrato ayer.' },
+  { id:5,  cat:'business',  en:'client / customer',             type:'noun (m/f)',     es:'el cliente / la clienta',              enEx:'Our main client is based in Germany.',                 esEx:'Nuestro cliente principal tiene su sede en Alemania.' },
+  { id:6,  cat:'business',  en:'invoice',                       type:'noun (f)',       es:'la factura',                           enEx:'Please send the invoice by email.',                    esEx:'Por favor, envía la factura por correo electrónico.' },
+  { id:7,  cat:'business',  en:'to negotiate',                  type:'verb',           es:'negociar',                             enEx:'We need to negotiate the price before signing.',       esEx:'Necesitamos negociar el precio antes de firmar.' },
+  { id:8,  cat:'business',  en:'proposal / offer',              type:'noun (f)',       es:'la propuesta',                         enEx:'We sent a proposal to the client last week.',          esEx:'Enviamos una propuesta al cliente la semana pasada.' },
+  { id:9,  cat:'business',  en:'budget',                        type:'noun (m)',       es:'el presupuesto',                       enEx:'The project is within budget.',                        esEx:'El proyecto está dentro del presupuesto.' },
+  { id:10, cat:'business',  en:'headquarters / head office',    type:'noun (f)',       es:'la sede',                              enEx:'Our headquarters are in Hong Kong.',                   esEx:'Nuestra sede está en Hong Kong.' },
+  { id:11, cat:'business',  en:'colleague',                     type:'noun (m/f)',     es:'el colega / la colega',                enEx:'My colleague will send you the documents.',            esEx:'Mi colega te enviará los documentos.' },
+  { id:12, cat:'business',  en:'presentation',                  type:'noun (f)',       es:'la presentación',                      enEx:'The sales presentation lasts 30 minutes.',             esEx:'La presentación de ventas dura 30 minutos.' },
+  { id:13, cat:'business',  en:'turnover / revenue',            type:'noun (m)',       es:'la facturación',                       enEx:'Our annual revenue increased by 12%.',                 esEx:'Nuestra facturación anual aumentó un 12%.' },
+  { id:14, cat:'business',  en:'to confirm',                    type:'verb',           es:'confirmar',                            enEx:'Please confirm your attendance.',                      esEx:'Por favor, confirma tu asistencia.' },
+  { id:15, cat:'business',  en:'according to',                  type:'phrase',         es:'según',                                enEx:'According to my colleague, the shipment is delayed.',  esEx:'Según mi colega, el envío está retrasado.' },
+  { id:16, cat:'warehouse', en:'conveyor belt',                 type:'noun (f)',       es:'la cinta transportadora',              enEx:'The conveyor belt moves 500 units per hour.',          esEx:'La cinta transportadora mueve 500 unidades por hora.' },
+  { id:17, cat:'warehouse', en:'shuttle system',                type:'noun (m)',       es:'el sistema de lanzadera',              enEx:'We installed a 4-way shuttle system in the warehouse.',esEx:'Instalamos un sistema de lanzadera de 4 vías en el almacén.' },
+  { id:18, cat:'warehouse', en:'warehouse',                     type:'noun (m)',       es:'el almacén',                           enEx:'The warehouse operates 24 hours a day.',               esEx:'El almacén opera 24 horas al día.' },
+  { id:19, cat:'warehouse', en:'pallet',                        type:'noun (m)',       es:'el palé',                              enEx:'Each pallet holds up to 1,000 kg.',                    esEx:'Cada palé soporta hasta 1.000 kg.' },
+  { id:20, cat:'warehouse', en:'AGV (automated guided vehicle)',type:'noun (m)',       es:'el vehículo de guiado automático',     enEx:'The AGV transports goods without a driver.',           esEx:'El VGA transporta mercancías sin conductor.' },
+  { id:21, cat:'warehouse', en:'inventory / stock',             type:'noun (m)',       es:'el inventario',                        enEx:'We do a full inventory check every quarter.',          esEx:'Hacemos una revisión completa del inventario cada trimestre.' },
+  { id:22, cat:'warehouse', en:'storage capacity',              type:'noun (f)',       es:'la capacidad de almacenaje',           enEx:'The new racking system doubles storage capacity.',     esEx:'El nuevo sistema de estanterías duplica la capacidad de almacenaje.' },
+  { id:23, cat:'warehouse', en:'order picking',                 type:'noun (m)',       es:'la preparación de pedidos',            enEx:'Order picking speed increased by 40%.',                esEx:'La velocidad de preparación de pedidos aumentó un 40%.' },
+  { id:24, cat:'warehouse', en:'tote / bin',                    type:'noun (m)',       es:'el contenedor / la cubeta',            enEx:'Each tote holds up to 50 items.',                      esEx:'Cada contenedor puede alojar hasta 50 artículos.' },
+  { id:25, cat:'warehouse', en:'throughput',                    type:'noun (m)',       es:'la capacidad de procesamiento',        enEx:'The system throughput is 2,000 units per hour.',       esEx:'La capacidad de procesamiento es de 2.000 unidades por hora.' },
+  { id:26, cat:'warehouse', en:'racking / shelving system',     type:'noun (m)',       es:'el sistema de estanterías',            enEx:'We need a multi-level racking solution.',              esEx:'Necesitamos una solución de estanterías multinivel.' },
+  { id:27, cat:'warehouse', en:'loading dock',                  type:'noun (m)',       es:'el muelle de carga',                   enEx:'The truck arrives at the loading dock at 7 a.m.',      esEx:'El camión llega al muelle de carga a las 7 de la mañana.' },
+  { id:28, cat:'warehouse', en:'robotic arm',                   type:'noun (m)',       es:'el brazo robótico',                    enEx:'The robotic arm can lift up to 20 kg.',                esEx:'El brazo robótico puede levantar hasta 20 kg.' },
+  { id:29, cat:'warehouse', en:'maintenance',                   type:'noun (m)',       es:'el mantenimiento',                     enEx:'Scheduled maintenance takes place every Monday.',      esEx:'El mantenimiento programado se realiza cada lunes.' },
+  { id:30, cat:'warehouse', en:'supply chain',                  type:'noun (f)',       es:'la cadena de suministro',              enEx:'The pandemic disrupted the global supply chain.',      esEx:'La pandemia interrumpió la cadena de suministro global.' },
+  { id:31, cat:'daily',     en:'fridge / refrigerator',         type:'noun (m)',       es:'el refrigerador / la nevera',          enEx:'The milk is in the fridge.',                           esEx:'La leche está en la nevera.' },
+  { id:32, cat:'daily',     en:'to cook',                       type:'verb',           es:'cocinar',                              enEx:'I cook dinner every evening.',                         esEx:'Cocino la cena todas las tardes.' },
+  { id:33, cat:'daily',     en:'grocery shopping',              type:'noun (f)',       es:'la compra',                            enEx:'I do the grocery shopping on Saturday mornings.',      esEx:'Hago la compra los sábados por la mañana.' },
+  { id:34, cat:'daily',     en:'weekend',                       type:'noun (m)',       es:'el fin de semana',                     enEx:'We go hiking every weekend.',                          esEx:'Vamos de senderismo todos los fines de semana.' },
+  { id:35, cat:'daily',     en:'to go for a walk',              type:'verb phrase',    es:'salir a caminar',                      enEx:"Let's go for a walk in the park.",                     esEx:'Vamos a salir a caminar por el parque.' },
+  { id:36, cat:'daily',     en:'family dinner',                 type:'noun (f)',       es:'la cena familiar',                     enEx:'Family dinner is at 7 p.m. on Sundays.',              esEx:'La cena familiar es a las 7 de la tarde los domingos.' },
+  { id:37, cat:'daily',     en:'traffic / traffic jam',         type:'noun (m)',       es:'el tráfico / el atasco',               enEx:'There was a lot of traffic on the way to work.',       esEx:'Había mucho tráfico de camino al trabajo.' },
+  { id:38, cat:'daily',     en:'weather forecast',              type:'noun (m)',       es:'el pronóstico del tiempo',             enEx:'The weather forecast says it will rain tomorrow.',     esEx:'El pronóstico del tiempo dice que mañana lloverá.' },
+  { id:39, cat:'daily',     en:'to be tired',                   type:'verb phrase',    es:'estar cansado/a',                      enEx:'I am tired after the long flight.',                    esEx:'Estoy cansado después del vuelo largo.' },
+  { id:40, cat:'daily',     en:'appointment',                   type:'noun (f)',       es:'la cita',                              enEx:"I have a doctor's appointment at 3 p.m.",              esEx:'Tengo una cita con el médico a las 3 de la tarde.' },
+  { id:41, cat:'daily',     en:'to order (at a restaurant)',    type:'verb',           es:'pedir',                                enEx:'I would like to order the chicken, please.',           esEx:'Me gustaría pedir el pollo, por favor.' },
+  { id:42, cat:'daily',     en:'bill (restaurant)',             type:'noun (f)',       es:'la cuenta',                            enEx:'Can we have the bill, please?',                        esEx:'¿Nos puede traer la cuenta, por favor?' },
+  { id:43, cat:'daily',     en:'to feel well / to feel ill',    type:'verb phrase',    es:'sentirse bien / sentirse mal',         enEx:"I don't feel well — I think I have a cold.",           esEx:'Hoy no me siento bien — creo que tengo un resfriado.' },
+  { id:44, cat:'daily',     en:'park / outdoor space',          type:'noun (m)',       es:'el parque',                            enEx:'The kids play in the park on weekends.',               esEx:'Los niños juegan en el parque los fines de semana.' },
+  { id:45, cat:'daily',     en:'this week / this month / this year', type:'time expr', es:'esta semana / este mes / este año',    enEx:'This month is very busy for us.',                      esEx:'Este mes estamos muy ocupados.' },
+];
+
+const CAT_LABELS = { all:'All', business:'💼 Business', warehouse:'🏭 Warehouse', daily:'🏠 Daily' };
+const CAT_COLORS = { business:'var(--accent)', warehouse:'var(--teal)', daily:'var(--purple)' };
+const CAT_BG     = { business:'var(--accent-light)', warehouse:'var(--teal-light)', daily:'var(--purple-light)' };
+const CAT_ICONS  = { business:'💼', warehouse:'🏭', daily:'🏠' };
+
+const PAGE_TITLES = { cards:'Flashcards', script:'Mini script', review:'Review', habit:'Habit tracker', dashboard:'Stats' };
+
+const HABIT_THRESHOLD = 10;
+const A2_TOTAL = 1200;
+const WEEK_GOAL = 50;
+
+// ── STATE ──
+let fcCat = 'all';
+let fcDeck = [];
+let fcIdx = 0;
+let fcFlipped = false;
+let fcResults = [];
+let revCat = 'all';
+let showTranslation = false;
+let wordStatus = {};   // id → 'new'|'learning'|'known'
+let habitData  = {};   // 'YYYY-MM-DD' → { done, cards }
+
+// ── NAVIGATION ──
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  document.getElementById('tab-' + id).classList.add('active');
+  document.getElementById('topbar-title').textContent = PAGE_TITLES[id];
+  document.getElementById('topbar-right').textContent = '';
+  if (id === 'review')    renderReview();
+  if (id === 'habit')     renderHabit();
+  if (id === 'dashboard') renderDashboard();
+  if (id === 'script')    renderScript();
+}
+
+// ── UTILITIES ──
+function getDeck(cat) { return cat === 'all' ? [...VOCAB] : VOCAB.filter(w => w.cat === cat); }
+function dateKey(d)   { return d.toISOString().split('T')[0]; }
+function todayKey()   { return dateKey(new Date()); }
+
+function buildPills(containerId, activeCat, fn) {
+  document.getElementById(containerId).innerHTML =
+    ['all','business','warehouse','daily'].map(k =>
+      `<div class="pill${activeCat===k?' active':''}" onclick="${fn}('${k}')">${CAT_LABELS[k]}</div>`
+    ).join('');
+}
+
+// ── FLASHCARDS ──
+function initCards() {
+  buildPills('cat-pills', fcCat, 'setCat');
+  fcDeck = getDeck(fcCat);
+  fcIdx = 0;
+  fcResults = new Array(fcDeck.length).fill(null);
+  renderCard();
+}
+
+function setCat(cat) { fcCat = cat; initCards(); }
+
+function renderCard() {
+  fcFlipped = false;
+  const c = fcDeck[fcIdx];
+  if (!c) return;
+
+  const pct = Math.round((fcIdx / fcDeck.length) * 100);
+  document.getElementById('fc-bar').style.width = pct + '%';
+  document.getElementById('fc-counter').textContent = `${fcIdx + 1} / ${fcDeck.length}`;
+  document.getElementById('topbar-right').textContent = `${fcIdx + 1}/${fcDeck.length}`;
+  document.getElementById('fc-tap-hint').style.opacity = '1';
+  document.getElementById('btn-again').disabled = true;
+  document.getElementById('btn-got').disabled = true;
+
+  // Reset overlays
+  ['ov-got','ov-again','ov-prev','ov-next'].forEach(id => {
+    document.getElementById(id).style.opacity = '0';
+  });
+
+  document.getElementById('fc-card-inner').innerHTML = `
+    <div class="fc-side-label">English</div>
+    <div class="fc-word">${c.en}</div>
+    <div class="fc-type">${c.type}</div>
+    <div class="fc-sentence">${c.enEx}</div>`;
+
+  const card = document.getElementById('fc-card');
+  card.style.transform = '';
+  card.style.opacity = '1';
+  card.classList.remove('swipe-up','swipe-down','swipe-left','swipe-right','dragging');
+  buildPills('cat-pills', fcCat, 'setCat');
+  attachSwipe();
+}
+
+function flipCard() {
+  if (fcFlipped) return;
+  fcFlipped = true;
+  const c = fcDeck[fcIdx];
+  document.getElementById('fc-tap-hint').style.opacity = '0';
+  document.getElementById('fc-card-inner').innerHTML = `
+    <div class="fc-side-label">Español</div>
+    <div class="fc-word">${c.es}</div>
+    <div class="fc-type">${c.type}</div>
+    <div class="fc-sentence">${c.esEx}</div>`;
+  document.getElementById('btn-again').disabled = false;
+  document.getElementById('btn-got').disabled = false;
+}
+
+function markCard(got) {
+  const c = fcDeck[fcIdx];
+  fcResults[fcIdx] = got;
+  wordStatus[c.id] = got ? 'known' : 'learning';
+
+  // Habit tracker
+  const k = todayKey();
+  if (!habitData[k]) habitData[k] = { done: false, cards: 0 };
+  habitData[k].cards++;
+  if (!habitData[k].done && habitData[k].cards >= HABIT_THRESHOLD) {
+    habitData[k].done = true;
+    showToast('🔥 10 cards — today ticked!');
+  }
+
+  if (fcIdx < fcDeck.length - 1) { fcIdx++; renderCard(); }
+  else showComplete();
+}
+
+function prevCard() { if (fcIdx > 0) { fcIdx--; renderCard(); } }
+function nextCard() { if (fcIdx < fcDeck.length - 1) { fcIdx++; renderCard(); } }
+
+function showComplete() {
+  const got = fcResults.filter(r => r === true).length;
+  document.getElementById('fc-wrap').innerHTML = `
+    <div class="complete-box">
+      <div style="font-size:48px;margin-bottom:12px">${got === fcDeck.length ? '🏆' : '🎯'}</div>
+      <div class="complete-title">Round complete!</div>
+      <div class="complete-sub">You got <strong>${got}</strong> of <strong>${fcDeck.length}</strong> right.<br>${got === fcDeck.length ? 'Perfect round — brilliant!' : 'Keep going — repetition is the key.'}</div>
+      <button class="btn-primary" onclick="initCards()">Start over</button>
+    </div>`;
+}
+
+// ── SWIPE GESTURES ──
+function attachSwipe() {
+  const card = document.getElementById('fc-card');
+  if (!card) return;
+
+  let startX = 0, startY = 0, curX = 0, curY = 0;
+  const THRESHOLD = 70;
+  const HINT_AT = 20;
+
+  function onStart(e) {
+    const pt = e.touches ? e.touches[0] : e;
+    startX = curX = pt.clientX;
+    startY = curY = pt.clientY;
+    card.classList.add('dragging');
+  }
+
+  function onMove(e) {
+    if (!card.classList.contains('dragging')) return;
+    e.preventDefault();
+    const pt = e.touches ? e.touches[0] : e;
+    curX = pt.clientX;
+    curY = pt.clientY;
+    const dx = curX - startX;
+    const dy = curY - startY;
+
+    card.style.transform = `translate(${dx * 0.4}px, ${dy * 0.4}px) rotate(${dx * 0.02}deg)`;
+
+    const absX = Math.abs(dx), absY = Math.abs(dy);
+    const ovGot   = document.getElementById('ov-got');
+    const ovAgain = document.getElementById('ov-again');
+    const ovPrev  = document.getElementById('ov-prev');
+    const ovNext  = document.getElementById('ov-next');
+    ovGot.style.opacity = ovAgain.style.opacity = ovPrev.style.opacity = ovNext.style.opacity = '0';
+    card.classList.remove('swipe-up','swipe-down','swipe-left','swipe-right');
+
+    if (absY > absX && absY > HINT_AT) {
+      if (dy < 0) { ovGot.style.opacity = Math.min(1, absY / THRESHOLD).toString(); card.classList.add('swipe-up'); }
+      else        { ovAgain.style.opacity = Math.min(1, absY / THRESHOLD).toString(); card.classList.add('swipe-down'); }
+    } else if (absX > absY && absX > HINT_AT) {
+      if (dx < 0) { ovPrev.style.opacity = Math.min(1, absX / THRESHOLD).toString(); card.classList.add('swipe-left'); }
+      else        { ovNext.style.opacity = Math.min(1, absX / THRESHOLD).toString(); card.classList.add('swipe-right'); }
+    }
+  }
+
+  function onEnd(e) {
+    if (!card.classList.contains('dragging')) return;
+    card.classList.remove('dragging');
+    const dx = curX - startX;
+    const dy = curY - startY;
+    const absX = Math.abs(dx), absY = Math.abs(dy);
+
+    // Determine dominant axis and direction
+    if (absY > absX && absY > THRESHOLD) {
+      if (dy < 0) markCard(true);   // ↑ got it
+      else        markCard(false);  // ↓ again
+    } else if (absX > absY && absX > THRESHOLD) {
+      card.style.transform = '';
+      card.classList.remove('swipe-up','swipe-down','swipe-left','swipe-right');
+      if (dx < 0) prevCard();  // ← prev
+      else        nextCard();  // → next
+    } else {
+      // Short movement = tap = flip
+      card.style.transform = '';
+      card.classList.remove('swipe-up','swipe-down','swipe-left','swipe-right');
+      ['ov-got','ov-again','ov-prev','ov-next'].forEach(id => { document.getElementById(id).style.opacity = '0'; });
+      if (absX < 10 && absY < 10) flipCard();
+    }
+  }
+
+  card.removeEventListener('touchstart', card._ts);
+  card.removeEventListener('touchmove',  card._tm);
+  card.removeEventListener('touchend',   card._te);
+
+  card._ts = onStart; card._tm = onMove; card._te = onEnd;
+  card.addEventListener('touchstart', onStart, { passive: true });
+  card.addEventListener('touchmove',  onMove,  { passive: false });
+  card.addEventListener('touchend',   onEnd,   { passive: true });
+}
+
+// ── MINI SCRIPT ──
+const SCRIPT = [
+  { scene:'At the office', speaker:'A', es:'Buenos días, ¿cómo estás hoy?',                                              en:'Good morning, how are you today?' },
+  { scene:'At the office', speaker:'B', es:'Muy bien, gracias. Tenemos una reunión a las diez, ¿verdad?',                en:'Very well, thank you. We have a meeting at ten, right?' },
+  { scene:'Business call',  speaker:'A', es:'Según mi colega de ventas, el cliente quiere negociar el precio.',           en:'According to my sales colleague, the client wants to negotiate the price.' },
+  { scene:'Business call',  speaker:'B', es:'Entendido. Le enviaré una nueva propuesta antes del plazo límite.',          en:'Understood. I will send them a new proposal before the deadline.' },
+  { scene:'Warehouse floor',speaker:'A', es:'El sistema de lanzadera está procesando mil palés por hora hoy.',            en:'The shuttle system is processing a thousand pallets per hour today.' },
+  { scene:'Warehouse floor',speaker:'B', es:'Excelente. Necesitamos revisar el mantenimiento programado esta semana.',    en:'Excellent. We need to review the scheduled maintenance this week.' },
+  { scene:'At a restaurant',speaker:'A', es:'¿Qué va a pedir? Yo voy a tomar el pollo con verduras.',                    en:'What will you order? I am going to have the chicken with vegetables.' },
+  { scene:'At a restaurant',speaker:'B', es:'Para mí lo mismo. ¿Nos puede traer la cuenta después, por favor?',          en:'The same for me. Could you bring us the bill afterwards, please?' },
+  { scene:'Family talk',    speaker:'A', es:'Este fin de semana podemos salir a caminar por el parque con los niños.',    en:'This weekend we can go for a walk in the park with the kids.' },
+  { scene:'Family talk',    speaker:'B', es:'¡Buena idea! El pronóstico del tiempo dice que va a hacer buen tiempo.',     en:'Good idea! The weather forecast says the weather is going to be nice.' },
+];
+
+function renderScript() {
+  let lastScene = '';
+  document.getElementById('script-container').innerHTML = SCRIPT.map((line, i) => {
+    let scene = '';
+    if (line.scene !== lastScene) {
+      scene = `<div class="sh" style="margin-top:${i===0?'0':'14px'}">${line.scene}</div>`;
+      lastScene = line.scene;
+    }
+    // Group pairs into cards
+    return scene + `
+    <div class="script-card">
+      <div class="script-line">
+        <div class="script-speaker">${line.speaker}</div>
+        <div>
+          <div class="script-es">${line.es}</div>
+          <div class="script-en" id="tr-${i}" style="display:${showTranslation?'block':'none'}">${line.en}</div>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function toggleTranslation() {
+  showTranslation = !showTranslation;
+  SCRIPT.forEach((_, i) => {
+    const el = document.getElementById('tr-' + i);
+    if (el) el.style.display = showTranslation ? 'block' : 'none';
+  });
+}
+
+// ── REVIEW ──
+function renderReview() {
+  buildPills('rev-pills', revCat, 'setRevCat');
+  const deck = getDeck(revCat);
+  document.getElementById('review-list').innerHTML = deck.map(w => {
+    const st = wordStatus[w.id] || 'new';
+    const cls = { new:'s-new', learning:'s-learning', known:'s-known' }[st];
+    const lbl = { new:'New', learning:'Learning', known:'Known' }[st];
+    return `<div class="review-item" onclick="jumpToCard(${w.id})">
+      <div class="review-badge" style="background:${CAT_BG[w.cat]}">${CAT_ICONS[w.cat]}</div>
+      <div style="min-width:0;flex:1">
+        <div class="review-word">${w.en}</div>
+        <div class="review-meta">${w.es} · ${w.type}</div>
+      </div>
+      <div class="review-status ${cls}">${lbl}</div>
+    </div>`;
+  }).join('');
+}
+
+function setRevCat(cat) { revCat = cat; renderReview(); }
+
+function jumpToCard(id) {
+  fcCat = 'all';
+  fcDeck = getDeck('all');
+  fcResults = new Array(fcDeck.length).fill(null);
+  const idx = fcDeck.findIndex(w => w.id === id);
+  fcIdx = idx >= 0 ? idx : 0;
+  showPage('cards');
+  // Re-init just the card render (page already shown)
+  document.getElementById('fc-wrap') && renderCard();
+}
+
+// ── HABIT TRACKER ──
+function getWeekDays() {
+  const now = new Date();
+  const dow = now.getDay();
+  const mon = new Date(now);
+  mon.setDate(now.getDate() - ((dow === 0 ? 7 : dow) - 1));
+  return Array.from({length:7}, (_, i) => { const d = new Date(mon); d.setDate(mon.getDate()+i); return d; });
+}
+
+function renderHabit() {
+  const days = getWeekDays();
+  const todayK = todayKey();
+  const names = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+
+  // Streak
+  let streak = 0;
+  const chk = new Date();
+  for (let i = 0; i < 60; i++) {
+    if (habitData[dateKey(chk)]?.done) { streak++; chk.setDate(chk.getDate()-1); }
+    else break;
+  }
+  document.getElementById('streak-num').textContent = streak;
+
+  document.getElementById('habit-grid').innerHTML = days.map((d, i) => {
+    const k = dateKey(d);
+    const entry = habitData[k] || {};
+    const done = entry.done;
+    const cards = entry.cards || 0;
+    const isToday = k === todayK;
+    return `<div class="habit-cell${done?' done':''}${isToday?' today':''}">
+      <div class="hc-name">${names[i]}</div>
+      <div class="hc-icon">${done ? '✅' : isToday && cards > 0 ? '🔄' : '⬜'}</div>
+      <div class="hc-cards">${cards > 0 ? cards : '—'}</div>
+    </div>`;
+  }).join('');
+
+  const doneCount = days.filter(d => habitData[dateKey(d)]?.done).length;
+  const todayCards = habitData[todayK]?.cards || 0;
+  const weekCards  = days.reduce((s,d) => s + (habitData[dateKey(d)]?.cards||0), 0);
+
+  document.getElementById('h-days').textContent = doneCount;
+  document.getElementById('h-days-bar').style.width = Math.min(100, doneCount/5*100) + '%';
+  document.getElementById('h-today').textContent = todayCards;
+  document.getElementById('h-today-bar').style.width = Math.min(100, todayCards/HABIT_THRESHOLD*100) + '%';
+  document.getElementById('h-week').textContent = weekCards;
+  document.getElementById('h-week-bar').style.width = Math.min(100, weekCards/WEEK_GOAL*100) + '%';
+}
+
+// ── DASHBOARD ──
+function renderDashboard() {
+  const total    = VOCAB.length;
+  const known    = Object.values(wordStatus).filter(s => s==='known').length;
+  const learning = Object.values(wordStatus).filter(s => s==='learning').length;
+  const reviewed = known + learning;
+  const a2Pct    = Math.min(100, Math.round(known/A2_TOTAL*100));
+  const wkPct    = Math.min(100, Math.round(reviewed/WEEK_GOAL*100));
+
+  document.getElementById('dash-metrics').innerHTML = `
+    <div class="metric">
+      <div class="metric-label">Known</div>
+      <div class="metric-val">${known}</div>
+      <div class="metric-sub">words mastered</div>
+      <div class="metric-bar"><div class="metric-fill" style="background:var(--green);width:${Math.round(known/total*100)}%"></div></div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Reviewed</div>
+      <div class="metric-val">${reviewed}</div>
+      <div class="metric-sub">seen so far</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Weekly goal</div>
+      <div class="metric-val">${reviewed}/${WEEK_GOAL}</div>
+      <div class="metric-sub">cards reviewed</div>
+      <div class="metric-bar"><div class="metric-fill" style="background:var(--accent);width:${wkPct}%"></div></div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">A2 level</div>
+      <div class="metric-val">${a2Pct}%</div>
+      <div class="metric-sub">${known} of ~${A2_TOTAL}</div>
+      <div class="metric-bar"><div class="metric-fill" style="background:var(--purple);width:${a2Pct}%"></div></div>
+    </div>`;
+
+  document.getElementById('dash-cats').innerHTML = ['business','warehouse','daily'].map(cat => {
+    const words = VOCAB.filter(w => w.cat===cat);
+    const catKnown = words.filter(w => wordStatus[w.id]==='known').length;
+    const pct = Math.round(catKnown/words.length*100);
+    return `<div class="cat-row">
+      <div class="cat-row-top"><span>${CAT_ICONS[cat]} ${cat.charAt(0).toUpperCase()+cat.slice(1)}</span><span>${catKnown}/${words.length} (${pct}%)</span></div>
+      <div class="metric-bar"><div class="metric-fill" style="background:${CAT_COLORS[cat]};width:${pct}%"></div></div>
+    </div>`;
+  }).join('');
+}
+
+// ── TOAST ──
+function showToast(msg) {
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => { t.style.transition='opacity .4s'; t.style.opacity='0'; setTimeout(()=>t.remove(),400); }, 2400);
+}
+
+// ── INIT ──
+initCards();
+renderHabit();
+</script>
+</body>
+</html>
